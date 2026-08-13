@@ -71,6 +71,49 @@ func TestRemoveRollback(t *testing.T) {
 	}
 }
 
+func TestRemoveRollbackMixedCaseMarkers(t *testing.T) {
+	inputGoose := `
+-- +goose Up
+CREATE TABLE foo (bar int);
+
+-- +goose down
+DROP TABLE foo;`
+	outputGoose := `
+-- +goose Up
+CREATE TABLE foo (bar int);
+`
+
+	inputMigrate := `
+-- +migrate Up
+CREATE TABLE foo (bar int);
+
+-- +migrate down
+DROP TABLE foo;`
+	outputMigrate := `
+-- +migrate Up
+CREATE TABLE foo (bar int);
+`
+
+	inputDbmate := `
+-- migrate:up
+CREATE TABLE foo (bar int);
+-- migrate:DOWN
+DROP TABLE foo;`
+	outputDbmate := `
+-- migrate:up
+CREATE TABLE foo (bar int);`
+
+	if diff := cmp.Diff(outputGoose, RemoveRollbackStatements(inputGoose)); diff != "" {
+		t.Errorf("goose mixed-case migration mismatch:\n%s", diff)
+	}
+	if diff := cmp.Diff(outputMigrate, RemoveRollbackStatements(inputMigrate)); diff != "" {
+		t.Errorf("sql-migrate mixed-case migration mismatch:\n%s", diff)
+	}
+	if diff := cmp.Diff(outputDbmate, RemoveRollbackStatements(inputDbmate)); diff != "" {
+		t.Errorf("dbmate mixed-case migration mismatch:\n%s", diff)
+	}
+}
+
 func TestRemoveGolangMigrateRollback(t *testing.T) {
 	filenames := map[string]bool{
 		// make sure we let through golang-migrate files that aren't rollbacks
